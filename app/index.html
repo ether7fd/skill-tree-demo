@@ -29,9 +29,14 @@
     list.innerHTML = '';
     for (const t of tasks) {
       const li = document.createElement('li');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = t.done;
+      check.onchange = () => { t.done = check.checked; render(); };
       const span = document.createElement('span');
       span.textContent = t.text;
-      li.append(span);
+      if (t.done) span.style.textDecoration = 'line-through';
+      li.append(check, span);
       list.append(li);
     }
   }
