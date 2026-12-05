@@ -36,7 +36,10 @@
       const span = document.createElement('span');
       span.textContent = t.text;
       if (t.done) span.style.textDecoration = 'line-through';
-      li.append(check, span);
+      const del = document.createElement('button');
+      del.textContent = '削除';
+      del.onclick = () => { tasks.splice(tasks.indexOf(t), 1); render(); };
+      li.append(check, span, del);
       list.append(li);
     }
   }
