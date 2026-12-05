@@ -1,0 +1,54 @@
+# .github/workflows/skill-tree.yml に置く。
+# Issue や PR が変わるたびに tree.json を作り直し、スキルツリーを GitHub Pages に公開する。
+# 事前に: リポジトリの Settings → Pages → Source を「GitHub Actions」にする。
+# 前提: リポジトリ直下に skill-tree/index.html と skill-tree/fetch-tree.mjs を置く。
+name: skill-tree
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled]
+  pull_request:
+    types: [opened, edited, closed, reopened, ready_for_review, converted_to_draft]
+  schedule:
+    - cron: "17 */3 * * *"   # 親子・依存の変更はイベントが来ないことがあるので定期的にも更新
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: skill-tree
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Issue から tree.json を作る
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p _site
+          cp skill-tree/index.html _site/index.html
+          node skill-tree/fetch-tree.mjs "${{ github.repository }}" _site/tree.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

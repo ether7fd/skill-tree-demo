@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>機能スキルツリー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 開発チームの作業道具。静かで、状態だけがはっきり光る。
+   IDEA: ゲームの技術ツリー盤面。前提を満たした道が点灯していく。
+   PICTURE: 画面いっぱいのツリー盤面そのもの。ノード＝Issue、光る線＝満たされた前提。
+   COLOUR and TYPE: 深い緑がかった墨色の盤面に、状態ごとの5色。Zen Kaku Gothic New。
+   LAYOUT: 上に細いバー、中央に盤面、右に詳細パネル（狭い画面では下から出るシート）。 */
+:root{color-scheme:dark;--bg:#0e1514;--board:#111a19;--panel:#17211f;--line:#2a3735;--ink:#e8efec;--mute:#9aaba6;
+--done:#ffcf5a;--progress:#6ab0ff;--available:#4fd1a5;--blocked:#8a9496;--deciding:#c49bff;--rejected:#55605d;--focus:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Zen Kaku Gothic New",system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+h1{font-size:19px;margin:0;line-height:1.2;white-space:nowrap}
+.src{color:var(--mute);font-size:13px}
+.grow{flex:1}
+.search{width:200px;height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--board);font-size:16px}
+.btn{height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--available);color:#06201a;border-color:transparent;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:transparent;font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip b{font-weight:700}
+.chip[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c)}
+.meter{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-left:auto}
+.meter span{display:block;width:120px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter span i{display:block;height:100%;background:var(--done)}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#board{position:relative;background:var(--board);overflow:hidden;touch-action:none;cursor:grab}
+#board.drag{cursor:grabbing}
+#board svg{position:absolute;inset:0;width:100%;height:100%}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:18px}
+.note{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--board) 85%,transparent);padding:4px 8px;border-radius:6px;pointer-events:none}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:18px 18px 40px}
+aside h2{font-size:20px;line-height:1.3;margin:6px 0 10px;text-wrap:balance}
+aside h3{font-size:13px;color:var(--mute);font-weight:700;margin:20px 0 6px}
+aside ul{list-style:none;margin:0;padding:0}
+aside li{margin:2px 0}
+.lnk{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 8px;border:0;border-radius:6px;background:transparent;text-align:start}
+.lnk:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
+.num{color:var(--mute);font-size:13px;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid var(--c)}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{font-size:12px;padding:1px 8px;border-radius:4px;background:var(--line);color:var(--ink)}
+.gh{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;margin-top:6px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 2px}.bar i{display:block;height:100%;background:var(--done)}
+.hint{color:var(--mute);font-size:13px}
+.close{float:right;width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:transparent}
+a{color:var(--progress)}
+/* nodes */
+.n{cursor:pointer}
+.n .card{fill:#16201f;stroke:var(--c);stroke-width:1.5}
+.n.done .card{fill:color-mix(in srgb,var(--done) 14%,#16201f)}
+.n.deciding .card{stroke-dasharray:5 4}
+.n.rejected{opacity:.55}.n.rejected .t1{text-decoration:line-through}
+.n .t1{font-size:13.5px;font-weight:700;fill:var(--ink)}
+.n .t2{font-size:11.5px;fill:var(--mute)}
+.n .ic{fill:var(--c)}.n .gl{stroke:#0e1514;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.n.sel .card{stroke:var(--focus);stroke-width:2.5}
+.n .tg{fill:#0e1514;stroke:var(--line)}.n .tgt{font-size:11px;fill:var(--mute)}
+.n.available .card{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{stroke-opacity:.35}}
+@media (prefers-reduced-motion:reduce){.n.available .card{animation:none}}
+.dim{opacity:.18}.n.rejected.dim{opacity:.1}
+.e{fill:none;stroke-width:1.6}
+.e.dep{stroke:#3b4a47}.e.dep.lit{stroke:var(--done);stroke-opacity:.7}
+.e.tree{stroke:#3b4a47;stroke-dasharray:2 4}
+.e.hot{stroke:var(--focus);stroke-opacity:.85}
+.band{fill:#ffffff;fill-opacity:.022}
+.grp{fill:none;stroke:var(--deciding);stroke-opacity:.5;stroke-dasharray:4 4}
+.grpt{font-size:11px;fill:var(--deciding)}
+/* dialog */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px;z-index:10}
+.modal.open{display:grid}
+.sheet{width:min(720px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+.tabs button{height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pane{display:none}.pane.on{display:block}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.in{width:100%;height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--board);font-size:16px}
+textarea.in{height:180px;padding:10px 12px;font:13px/1.5 ui-monospace,Menlo,monospace}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.msg{font-size:13px;margin-top:10px;min-height:1.5em}
+.msg.err{color:#ff8f8f}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
+code{background:var(--board);padding:1px 5px;border-radius:4px;font-size:12.5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--board);padding:10px 12px;border-radius:8px;font-size:12px}
+@media (max-width:860px){
+ main{grid-template-columns:minmax(0,1fr)}
+ aside{position:absolute;left:0;right:0;bottom:0;max-height:48%;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.4);transform:translateY(calc(100% - 52px));transition:transform .2s}
+ aside.up{transform:none}
+ .meter{margin-left:0}.search{width:100%;order:5}
+}
+@media (max-width:600px){.legend{flex-wrap:nowrap;overflow-x:auto}.chip{flex:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>機能スキルツリー</h1>
+  <span class="src" id="src"></span>
+  <span class="grow"></span>
+  <input class="search" id="q" type="search" placeholder="機能名・#番号で検索" aria-label="検索">
+  <button class="btn" id="openData">データを読み込む</button>
+  <div class="legend" id="legend"></div>
+</header>
+<main>
+  <div id="board" aria-label="スキルツリー盤面">
+    <svg id="svg" role="img" aria-label="Issueの依存関係ツリー"><defs>
+      <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5d6e6a"/></marker>
+      <marker id="arl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ffcf5a"/></marker>
+    </defs><g id="vp"></g></svg>
+    <div class="note" id="note"></div>
+    <div class="zoom"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">−</button><button id="zfit" aria-label="全体を表示">⤢</button></div>
+  </div>
+  <aside id="side" aria-live="polite"></aside>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+ <div class="sheet">
+  <button class="close" id="mclose" aria-label="閉じる">✕</button>
+  <h2 id="mt">データを読み込む</h2>
+  <div class="hint">GitHubのIssueから作ったJSONを読み込むか、リポジトリから直接取得します。</div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="json" aria-selected="true">JSONを貼り付け</button>
+    <button role="tab" data-tab="gh" aria-selected="false">GitHubから直接取得</button>
+    <button role="tab" data-tab="rule" aria-selected="false">GitHub側の書き方</button>
+  </div>
+  <div class="pane on" data-pane="json">
+    <label for="file">JSONファイル（取得スクリプトが書き出す tree.json）</label>
+    <input class="in" id="file" type="file" accept=".json,application/json" style="padding-top:9px">
+    <label for="ta">または貼り付け</label>
+    <textarea class="in" id="ta" spellcheck="false" placeholder='{"repo":"owner/repo","issues":[{"id":1,"title":"…","state":"open","parent":null,"blockedBy":[],"labels":[],"prs":[]}]}'></textarea>
+    <div class="row"><button class="btn pri" id="loadJson">表示する</button><button class="btn" id="copyJson">今のデータをJSONでコピー</button><button class="btn" id="loadSample">サンプルに戻す</button></div>
+  </div>
+  <div class="pane" data-pane="gh">
+    <div class="hint">このページを自分のサーバーやGitHub Pagesに置いたときに使えます。claude.ai上のこのページからは、外部への通信が許可されていないため取得できません（その場合はスクリプトで作ったJSONを読み込んでください）。</div>
+    <label for="repo">リポジトリ（owner/repo）</label>
+    <input class="in" id="repo" placeholder="acme/booking-app" autocomplete="off">
+    <label for="tok">アクセストークン（非公開リポジトリの場合。Issues と Pull requests の読み取り権限）</label>
+    <input class="in" id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
+    <div class="hint">トークンはこの画面のメモリ上でだけ使い、保存しません。トークンなしでは1時間60回までしかAPIを呼べません。</div>
+    <label for="lab">対象ラベル（任意。空ならすべてのIssue）</label>
+    <input class="in" id="lab" placeholder="roadmap">
+    <div class="row"><button class="btn pri" id="fetchGh">取得して表示</button></div>
+  </div>
+  <div class="pane" data-pane="rule">
+    <table>
+      <tr><th>表したいこと</th><th>GitHubでの書き方</th></tr>
+      <tr><td>機能の親子</td><td>sub-issues（親Issueに子Issueを追加）</td></tr>
+      <tr><td>前提・依存</td><td>Relationships の「Blocked by」</td></tr>
+      <tr><td>選択肢</td><td>同じラベル <code>option:グループ名</code> を案ごとのIssueに付ける</td></tr>
+      <tr><td>採用した案</td><td>ラベル <code>selected</code>（または着手・完了した案は自動で採用扱い）</td></tr>
+      <tr><td>不採用の案</td><td>「Close as not planned」で閉じる、またはラベル <code>rejected</code></td></tr>
+      <tr><td>進行中</td><td>PR本文に <code>Closes #12</code>、ブランチ名を <code>12-…</code>、またはラベル <code>in progress</code></td></tr>
+    </table>
+    <div class="hint" style="margin-top:10px">状態の判定：完了＝Closed／不採用＝not planned で Closed か rejected／進行中＝開いているPRかラベル／ブロック中＝前提が未完了／着手できる＝それ以外の Open。</div>
+  </div>
+  <div class="msg" id="msg"></div>
+ </div>
+</div>
+
+<script>
+{
+const ST={available:['着手できる','--available'],progress:['進行中','--progress'],blocked:['ブロック中','--blocked'],deciding:['検討中の選択肢','--deciding'],done:['完了','--done'],rejected:['不採用','--rejected']};
+const SEL=['selected','採用','option:selected'],REJ=['rejected','不採用','wontfix',"won't fix"],WIP=['in progress','wip','doing','進行中'];
+const W=224,H=58,COLW=290,ROWH=80;
+const SAMPLE={repo:'sample/booking-app',sample:true,issues:[
+{id:1,title:'アカウント基盤',labels:['epic'],state:'open'},
+{id:2,title:'ログイン方式を決める',parent:1,state:'closed'},
+{id:3,title:'メールとパスワードを自前実装',parent:2,labels:['option:auth'],state:'closed',stateReason:'not_planned'},
+{id:4,title:'Auth0 を使う',parent:2,labels:['option:auth','selected'],state:'closed',assignees:['sato'],prs:[{number:41,title:'Auth0 SDK を導入',merged:true}]},
+{id:5,title:'Firebase Authentication を使う',parent:2,labels:['option:auth','rejected'],state:'open'},
+{id:6,title:'ユーザー登録画面',parent:1,blockedBy:[4],state:'closed',assignees:['sato'],prs:[{number:44,title:'登録フォーム',merged:true}]},
+{id:7,title:'パスワードリセット',parent:1,blockedBy:[4],state:'open',assignees:['sato'],prs:[{number:52,title:'パスワード再設定メール',state:'open',draft:true}]},
+{id:8,title:'2段階認証',parent:1,blockedBy:[6],state:'open'},
+{id:10,title:'予約機能',labels:['epic'],state:'open'},
+{id:11,title:'予約データモデル',parent:10,state:'closed',assignees:['kimura'],prs:[{number:38,title:'reservations テーブル',merged:true}]},
+{id:12,title:'カレンダー表示',parent:10,blockedBy:[11],state:'open',assignees:['kimura'],prs:[{number:55,title:'週表示カレンダー',state:'open'}]},
+{id:13,title:'予約の作成と変更',parent:10,blockedBy:[12,6],state:'open'},
+{id:14,title:'リマインド通知',parent:10,blockedBy:[13],state:'open'},
+{id:15,title:'メールで通知',parent:14,labels:['option:notify'],state:'open'},
+{id:16,title:'LINE で通知',parent:14,labels:['option:notify'],state:'open'},
+{id:17,title:'空き枠の自動提案',parent:10,blockedBy:[13],labels:['idea'],state:'open'},
+{id:20,title:'決済',labels:['epic'],state:'open'},
+{id:21,title:'決済代行サービスを選ぶ',parent:20,state:'open',assignees:['tanaka']},
+{id:22,title:'Stripe',parent:21,labels:['option:payment','selected'],state:'open',assignees:['tanaka']},
+{id:23,title:'PAY.JP',parent:21,labels:['option:payment'],state:'open'},
+{id:24,title:'事前決済',parent:20,blockedBy:[22,13],state:'open'},
+{id:25,title:'キャンセル料の自動請求',parent:20,blockedBy:[24],state:'open'},
+{id:26,title:'領収書 PDF の発行',parent:20,blockedBy:[24],state:'open'},
+{id:30,title:'管理画面',labels:['epic'],state:'open'},
+{id:31,title:'予約一覧',parent:30,blockedBy:[11],state:'open',assignees:['kimura']},
+{id:32,title:'売上レポート',parent:30,blockedBy:[24,31],state:'open'}]};
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=id=>id.includes('#')?id:'#'+id;
+const low=a=>a.map(x=>x.toLowerCase());
+let D=null,M=new Map(),SELN=null,Q='',FILT=new Set(),COLL=new Set(),RAW=null,T={x:40,y:40,k:1},LAY=null;
+
+function load(raw){
+  const list=raw.issues||raw.nodes||[];
+  const key=v=>v==null||v===''?null:String(v).replace(/^#/,'');
+  const nodes=list.map((i,ix)=>({ix,id:key(i.id??i.number),title:String(i.title||'(無題)'),url:String(i.url||i.html_url||''),
+    state:i.state==='closed'?'closed':'open',reason:i.stateReason||i.state_reason||null,
+    labels:(i.labels||[]).map(l=>typeof l==='string'?l:l&&l.name).filter(Boolean).map(String),
+    assignees:(i.assignees||[]).map(a=>typeof a==='string'?a:a&&a.login).filter(Boolean).map(String),
+    parent:key(i.parent),blockedBy:(i.blockedBy||i.blocked_by||[]).map(key).filter(Boolean),
+    prs:(i.prs||[]).map(p=>({number:p.number,title:String(p.title||''),url:String(p.url||p.html_url||''),st:p.merged?'merged':p.state==='closed'?'closed':p.draft?'draft':'open'}))}))
+    .filter(n=>n.id);
+  M=new Map(nodes.map(n=>[n.id,n]));
+  for(const n of nodes){n.kids=[];n.blocks=[];n.ext=n.blockedBy.filter(b=>!M.has(b)).length;n.bl=n.blockedBy.filter(b=>M.has(b)&&b!==n.id);if(n.parent&&!M.has(n.parent))n.parent=null;
+    const lb=low(n.labels);n.sel=lb.some(l=>SEL.includes(l));n.rej=lb.some(l=>REJ.includes(l));n.wip=lb.some(l=>WIP.includes(l));
+    const g=n.labels.find(l=>/^option:/i.test(l)&&!SEL.includes(l.toLowerCase()));n.group=g?g.slice(7):null;}
+  for(const n of nodes){if(n.parent)M.get(n.parent).kids.push(n.id);for(const b of n.bl)M.get(b).blocks.push(n.id)}
+  const groups={};for(const n of nodes)if(n.group)(groups[n.group]=groups[n.group]||[]).push(n);
+  const memo=new Map();
+  const status=n=>{if(memo.has(n.id))return memo.get(n.id);memo.set(n.id,'available');let s;
+    const active=n.prs.some(p=>p.st==='open'||p.st==='draft')||n.wip;
+    if(n.rej||(n.state==='closed'&&n.reason==='not_planned'))s='rejected';
+    else if(n.state==='closed')s='done';
+    else{if(n.group){const ch=groups[n.group].filter(m=>m.sel||(m.state==='closed'&&m.reason!=='not_planned'&&!m.rej)||m.prs.some(p=>p.st!=='closed')||m.wip);
+        if(!ch.includes(n)){n.other=ch.length>0;s=ch.length?'rejected':'deciding'}}
+      if(!s){if(active)s='progress';else if(n.ext||n.bl.some(b=>!['done','rejected'].includes(status(M.get(b)))))s='blocked';else if(n.kids.some(k=>['done','progress'].includes(status(M.get(k)))))s='progress';else s='available'}}
+    memo.set(n.id,s);return s};
+  for(const n of nodes)n.s=status(n);
+  D={repo:String(raw.repo||''),at:raw.generatedAt||null,sample:!!raw.sample,nodes,groups};RAW=raw;
+  SELN=null;COLL=new Set();layout();fit();renderSide();renderLegend();
+  $('#src').textContent=D.sample?'サンプルデータ（架空の予約サービス）':(D.repo||'読み込んだデータ')+(D.at?' · '+new Date(D.at).toLocaleString('ja-JP')+' 取得':'');
+  $('#note').textContent=D.sample?'表示中のIssueは架空のサンプルです':'';
+}
+
+function hidden(n){let p=n.parent;while(p){if(COLL.has(p))return true;p=M.get(p).parent}return false}
+function under(anc,id){let p=M.get(id).parent;while(p){if(p===anc)return true;p=M.get(p).parent}return false}
+function layout(){
+  const vis=D.nodes.filter(n=>!hidden(n)),V=new Set(vis.map(n=>n.id));
+  const preds=n=>[...(n.parent&&V.has(n.parent)?[n.parent]:[]),...n.bl.filter(b=>V.has(b))];
+  const rk=new Map(),st=new Map();
+  const rank=n=>{if(rk.has(n.id))return rk.get(n.id);if(st.get(n.id))return 0;st.set(n.id,1);
+    let r=0;for(const p of preds(n))r=Math.max(r,rank(M.get(p))+1);rk.set(n.id,r);return r};
+  vis.forEach(rank);
+  const tree=new Map(),roots=[];
+  for(const n of vis){n.rank=rk.get(n.id);
+    const c=preds(n).filter(p=>p===n.parent||!n.parent||under(n.parent,p)).filter(p=>rk.get(p)<n.rank);
+    let best=null;for(const p of c)if(!best||rk.get(p)>rk.get(best)||(rk.get(p)===rk.get(best)&&p!==n.parent))best=p;
+    n.prim=best;if(best){if(!tree.has(best))tree.set(best,[]);tree.get(best).push(n)}else roots.push(n)}
+  let slot=0;const band=[];
+  const place=n=>{const ch=(tree.get(n.id)||[]).sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.ix-b.ix);
+    if(!ch.length){n.ly=slot++}else{ch.forEach(place);n.ly=(ch[0].ly+ch[ch.length-1].ly)/2}};
+  roots.forEach((r,i)=>{if(i)slot+=.45;const s=slot;place(r);band.push([s,slot-1])});
+  for(const n of vis){n.x=n.rank*COLW;n.y=n.ly*ROWH}
+  LAY={vis,V,band,maxX:Math.max(0,...vis.map(n=>n.x))+W,maxY:Math.max(0,...vis.map(n=>n.y))+H};
+  draw();
+}
+function rel(id){const out=new Set([id]);const up=x=>{const n=M.get(x);for(const p of [n.parent,...n.bl])if(p&&!out.has(p)){out.add(p);up(p)}};
+  const dn=x=>{const n=M.get(x);for(const c of [...n.kids,...n.blocks])if(!out.has(c)){out.add(c);dn(c)}};up(id);dn(id);return out}
+function fitText(s,max){let w=0,o='';for(const ch of s){const c=/[\x00-\xff]/.test(ch)?.56:1;if(w+c>max)return o+'…';w+=c;o+=ch}return o}
+const GL={done:'<path class="gl" d="M-5 0l3.5 3.5L5-4"/>',progress:'<path d="M-3-5L5 0L-3 5z" fill="#0e1514"/>',available:'<circle r="3.5" fill="#0e1514"/>',
+  blocked:'<rect x="-5" y="-1" width="10" height="7" rx="1.5" fill="#0e1514"/><path class="gl" d="M-3-1v-2a3 3 0 0 1 6 0v2"/>',deciding:'<text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#0e1514">?</text>',rejected:'<path class="gl" d="M-4-4l8 8M4-4l-8 8"/>'};
+function sub(n){const k=n.kids.map(id=>M.get(id)).filter(m=>m.s!=='rejected');
+  const pr=n.prs.find(p=>p.st==='open'||p.st==='draft');
+  if(k.length)return `${L(n.id)} · 子 ${k.filter(m=>m.s==='done').length}/${k.length} 完了`;
+  if(pr)return `${L(n.id)} · PR #${pr.number} ${pr.st==='draft'?'下書き':'レビュー中'}`;
+  if(n.s==='blocked')return `${L(n.id)} · 前提 ${n.bl.filter(b=>!['done','rejected'].includes(M.get(b).s)).length+n.ext} 件待ち`;
+  if(n.s==='rejected'&&n.other)return `${L(n.id)} · 他の案を採用`;
+  return `${L(n.id)}`+(n.assignees.length?' · '+n.assignees[0]:'')}
+function draw(){
+  const {vis,V,band}=LAY,R=SELN?rel(SELN):null,ql=Q.toLowerCase();
+  const dim=n=>(R&&!R.has(n.id))||(ql&&!(n.title.toLowerCase().includes(ql)||('#'+n.id).includes(ql)||n.id===ql))||(FILT.size&&!FILT.has(n.s));
+  let h=band.map(([a,b],i)=>i%2?'':`<rect class="band" x="-30" y="${a*ROWH-12}" width="${LAY.maxX+60}" height="${(b-a)*ROWH+H+24}" rx="12"/>`).join('');
+  for(const [g,ms] of Object.entries(D.groups)){const v=ms.filter(m=>V.has(m.id));if(v.length<2)continue;
+    const x0=Math.min(...v.map(m=>m.x))-10,x1=Math.max(...v.map(m=>m.x))+W+10,y0=Math.min(...v.map(m=>m.y))-20,y1=Math.max(...v.map(m=>m.y))+H+8;
+    h+=`<rect class="grp" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="12"/><text class="grpt" x="${x0+10}" y="${y0+13}">選択肢：${esc(g)}（どれか1つ）</text>`}
+  const path=(a,b)=>{const x1=a.x+W,y1=a.y+H/2,x2=b.x-6,y2=b.y+H/2,m=Math.max(40,(x2-x1)/2);return `M${x1} ${y1}C${x1+m} ${y1} ${x2-m} ${y2} ${x2} ${y2}`};
+  for(const n of vis){
+    if(n.parent&&V.has(n.parent)&&(n.prim===n.parent||SELN===n.id||SELN===n.parent)){const p=M.get(n.parent),hot=R&&R.has(n.id)&&R.has(p.id);
+      h+=`<path class="e tree${hot?' hot':''}${R&&!hot?' dim':''}" d="${path(p,n)}"/>`}
+    for(const b of n.bl){if(!V.has(b))continue;const p=M.get(b),lit=p.s==='done',hot=R&&R.has(n.id)&&R.has(b);
+      h+=`<path class="e dep${lit?' lit':''}${hot?' hot':''}${(R&&!hot)||dim(n)&&dim(p)?' dim':''}" d="${path(p,n)}" marker-end="url(#${lit?'arl':'ar'})"/>`}}
+  for(const n of vis){const c=ST[n.s][1],hk=n.kids.length;
+    h+=`<g class="n ${n.s}${n.id===SELN?' sel':''}${dim(n)?' dim':''}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" style="--c:var(${c})">
+<rect class="card" width="${W}" height="${H}" rx="10"/><circle class="ic" cx="24" cy="${H/2}" r="13"/><g transform="translate(24,${H/2})">${GL[n.s]}</g>
+<text class="t1" x="46" y="25">${esc(fitText(n.title,hk?10.2:11.6))}</text><text class="t2" x="46" y="43">${esc(fitText(sub(n),17))}</text>
+${hk?`<g data-tg="${esc(n.id)}" transform="translate(${W-20},${H/2})"><circle class="tg" r="13"/><text class="tgt" y="4" text-anchor="middle">${COLL.has(n.id)?'+'+hk:'−'}</text></g>`:''}</g>`}
+  $('#vp').innerHTML=h;apply();
+}
+function apply(){$('#vp').setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`)}
+function fit(){const b=$('#board'),w=b.clientWidth,h=b.clientHeight;if(!LAY||!w)return;
+  const k=Math.min(1.1,(w-48)/(LAY.maxX+60),(h-48)/(LAY.maxY+40));T.k=Math.max(.5,k);T.x=k<.5?24:(w-LAY.maxX*T.k)/2;T.y=k<.5?24:Math.max(24,(h-LAY.maxY*T.k)/2);apply()}
+function zoomAt(f,cx,cy){const k=Math.min(2.5,Math.max(.2,T.k*f));T.x=cx-(cx-T.x)*k/T.k;T.y=cy-(cy-T.y)*k/T.k;T.k=k;apply()}
+function focus(id){const n=M.get(id);if(!n)return;if(hidden(n)){let p=n.parent;while(p){COLL.delete(p);p=M.get(p).parent}layout()}
+  SELN=id;const b=$('#board');if(T.k<.75)T.k=.9;T.x=b.clientWidth/2-(n.x+W/2)*T.k;T.y=b.clientHeight/2-(n.y+H/2)*T.k;draw();renderSide();$('#side').classList.add('up')}
+
+const item=id=>{const m=M.get(id);return `<li><button class="lnk" data-go="${esc(id)}" style="--c:var(${ST[m.s][1]})"><span class="dot"></span><span>${esc(m.title)}</span><span class="num">${esc(L(id))}</span></button></li>`};
+function renderSide(){const s=$('#side');if(!D)return;
+  if(!SELN){const act=D.nodes.filter(n=>n.s!=='rejected'&&!n.kids.length),done=act.filter(n=>n.s==='done').length;
+    const imp=new Map();for(const n of D.nodes)if(!['done','rejected'].includes(n.s)){const seen=new Set();const go=x=>{for(const c of M.get(x).blocks)if(!seen.has(c)&&!['done','rejected'].includes(M.get(c).s)){seen.add(c);go(c)}};go(n.id);if(seen.size)imp.set(n.id,seen.size)}
+    const top=[...imp].sort((a,b)=>b[1]-a[1]).slice(0,4);
+    const dec=Object.entries(D.groups).filter(([g,ms])=>ms.some(m=>m.s==='deciding'));
+    const av=D.nodes.filter(n=>n.s==='available'&&!n.kids.length);
+    s.innerHTML=`<h2>全体の状況</h2><div class="bar"><i style="width:${act.length?done/act.length*100:0}%"></i></div><div class="hint">末端の機能 ${act.length} 件のうち ${done} 件が完了（不採用の案は除く）</div>
+<h3>着手できるもの（${av.length}）</h3><ul>${av.map(n=>item(n.id)).join('')||'<li class="hint">なし</li>'}</ul>
+<h3>決めるべき選択肢</h3><ul>${dec.map(([g,ms])=>`<li class="hint" style="margin-top:6px">${esc(g)}</li>`+ms.map(m=>item(m.id)).join('')).join('')||'<li class="hint">なし</li>'}</ul>
+<h3>多くを止めているもの</h3><ul>${top.map(([id,c])=>item(id).replace('</button>',`<span class="num">${c}件待ち</span></button>`)).join('')||'<li class="hint">なし</li>'}</ul>
+<p class="hint" style="margin-top:22px">ノードを押すと詳細と前後のつながりを表示します。ドラッグで移動、ホイールやピンチで拡大縮小、右端の − で子Issueを畳めます。</p>`;return}
+  const n=M.get(SELN),[lab,c]=ST[n.s],kids=n.kids.map(id=>M.get(id)),kd=kids.filter(m=>m.s==='done').length,kt=kids.filter(m=>m.s!=='rejected').length;
+  const prL={open:'レビュー中',draft:'下書き',merged:'マージ済み',closed:'閉じた'};
+  s.innerHTML=`<button class="close" data-x aria-label="選択を解除">✕</button><span class="badge" style="--c:var(${c})">${lab}${n.s==='rejected'&&n.other?'（他の案を採用）':''}</span>
+<h2>${esc(n.title)}</h2><div class="num">${esc(L(n.id))}${n.assignees.length?' · 担当 '+esc(n.assignees.join(', ')):''}</div>
+${n.url?`<a class="gh" href="${esc(n.url)}" target="_blank" rel="noopener">GitHubで開く</a>`:'<div class="hint">サンプルのためGitHubへのリンクはありません</div>'}
+${n.labels.length?`<h3>ラベル</h3><div class="tags">${n.labels.map(l=>`<span class="tag">${esc(l)}</span>`).join('')}</div>`:''}
+${n.parent?`<h3>親</h3><ul>${item(n.parent)}</ul>`:''}
+${n.bl.length||n.ext?`<h3>前提（これが終わると着手できる）</h3><ul>${n.bl.map(item).join('')}${n.ext?`<li class="hint">このデータにないIssue ${n.ext} 件</li>`:''}</ul>`:''}
+${n.blocks.length?`<h3>解放されるもの</h3><ul>${n.blocks.map(item).join('')}</ul>`:''}
+${kids.length?`<h3>子Issue（${kd}/${kt} 完了）</h3><div class="bar"><i style="width:${kt?kd/kt*100:0}%"></i></div><ul>${n.kids.map(item).join('')}</ul>`:''}
+${n.group?`<h3>選択肢「${esc(n.group)}」の案</h3><ul>${D.groups[n.group].map(m=>item(m.id)).join('')}</ul>`:''}
+${n.prs.length?`<h3>プルリクエスト</h3><ul>${n.prs.map(p=>`<li>${p.url?`<a class="lnk" href="${esc(p.url)}" target="_blank" rel="noopener">`:'<span class="lnk">'}<span>#${esc(p.number)} ${esc(p.title)}</span><span class="num">${prL[p.st]}</span>${p.url?'</a>':'</span>'}</li>`).join('')}</ul>`:''}`}
+function renderLegend(){const cnt={};for(const n of D.nodes)cnt[n.s]=(cnt[n.s]||0)+1;
+  $('#legend').innerHTML=Object.entries(ST).map(([k,[l,c]])=>`<button class="chip" data-f="${k}" aria-pressed="${FILT.has(k)}" style="--c:var(${c})"><i></i>${l}<b>${cnt[k]||0}</b></button>`).join('')}
+
+/* GitHub API */
+async function fetchRepo(repo,token,label,prog){
+  const gh=async p=>{const r=await fetch('https://api.github.com'+p,{headers:{Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})}});
+    if(!r.ok)throw new Error(r.status===404?'リポジトリが見つからないか、権限がありません':r.status===403?'APIの回数制限か権限不足です（'+r.status+'）':'GitHub APIエラー '+r.status);return r.json()};
+  const all=[];for(let p=1;p<=10;p++){const a=await gh(`/repos/${repo}/issues?state=all&per_page=100&page=${p}`+(label?'&labels='+encodeURIComponent(label):''));all.push(...a);prog(`Issue ${all.length} 件を取得`);if(a.length<100)break}
+  const iss=all.filter(i=>!i.pull_request),out=new Map();
+  const idOf=i=>{const rp=(i.repository_url||'').split('/repos/')[1];return !rp||rp.toLowerCase()===repo.toLowerCase()?String(i.number):`${rp}#${i.number}`};
+  const add=i=>{const id=idOf(i);if(!out.has(id))out.set(id,{id,title:i.title,url:i.html_url,state:i.state,stateReason:i.state_reason,labels:(i.labels||[]).map(l=>l.name||l),assignees:(i.assignees||[]).map(a=>a.login),parent:null,blockedBy:[],prs:[]});return out.get(id)};
+  iss.forEach(add);
+  const hasSub=iss.some(i=>'sub_issues_summary' in i),hasDep=iss.some(i=>'issue_dependencies_summary' in i);
+  const jobs=[];
+  for(const i of iss){const me=out.get(idOf(i));
+    if(hasSub?i.sub_issues_summary&&i.sub_issues_summary.total>0:true)jobs.push(async()=>{for(const c of await gh(`/repos/${repo}/issues/${i.number}/sub_issues?per_page=100`))add(c).parent=me.id});
+    const ds=i.issue_dependencies_summary;
+    if(hasDep?ds&&(ds.total_blocked_by??ds.blocked_by??0)>0:i.state==='open')jobs.push(async()=>{for(const b of await gh(`/repos/${repo}/issues/${i.number}/dependencies/blocked_by?per_page=100`))me.blockedBy.push(add(b).id)})}
+  let done=0;const run=async()=>{while(jobs.length){const j=jobs.shift();try{await j()}catch(e){if(/制限|権限/.test(e.message))throw e}prog(`関係を取得中 ${++done}`)}};
+  await Promise.all(Array.from({length:6},run));
+  const prs=[];for(let p=1;p<=5;p++){const a=await gh(`/repos/${repo}/pulls?state=all&per_page=100&page=${p}`);prs.push(...a);if(a.length<100)break}
+  const kw=/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)/gi;
+  for(const p of prs){const ids=new Set();for(const m of ((p.title||'')+'\n'+(p.body||'')).matchAll(kw))ids.add(m[1]);
+    const ref=(p.head&&p.head.ref)||'',m2=ref.match(/^(\d+)-/)||ref.match(/(?:issue|gh)[-_/]?(\d+)/i);if(m2)ids.add(m2[1]);
+    for(const id of ids)if(out.has(id))out.get(id).prs.push({number:p.number,title:p.title,url:p.html_url,state:p.state,draft:p.draft,merged:!!p.merged_at})}
+  return {repo,generatedAt:new Date().toISOString(),issues:[...out.values()]};
+}
+
+/* events */
+const board=$('#board'),svg=$('#svg'),pts=new Map();let drag=null,pinch=null;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])};drag&&(drag.moved=true);return}
+  drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y,moved:false,t:e.target}});
+svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),r=svg.getBoundingClientRect();zoomAt(d/pinch.d,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch.d=d;return}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;board.classList.add('drag')}
+  if(drag.moved){T.x=drag.tx+dx;T.y=drag.ty+dy;apply()}});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;board.classList.remove('drag');if(!drag||pts.size)return;
+  if(!drag.moved){const tg=drag.t.closest&&drag.t.closest('[data-tg]'),nd=drag.t.closest&&drag.t.closest('[data-id]');
+    if(tg){const id=tg.dataset.tg;COLL.has(id)?COLL.delete(id):COLL.add(id);layout()}
+    else if(nd){SELN=SELN===nd.dataset.id?null:nd.dataset.id;draw();renderSide();$('#side').classList.toggle('up',!!SELN)}
+    else if(SELN){SELN=null;draw();renderSide()}}drag=null};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('#zin').onclick=()=>zoomAt(1.25,board.clientWidth/2,board.clientHeight/2);$('#zout').onclick=()=>zoomAt(.8,board.clientWidth/2,board.clientHeight/2);$('#zfit').onclick=fit;
+$('#side').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){focus(g.dataset.go);return}if(e.target.closest('[data-x]')){SELN=null;draw();renderSide()}
+  else if(innerWidth<=860&&!e.target.closest('a,button'))$('#side').classList.toggle('up')});
+$('#legend').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(!c)return;const k=c.dataset.f;FILT.has(k)?FILT.delete(k):FILT.add(k);renderLegend();draw()});
+$('#q').addEventListener('input',e=>{Q=e.target.value.trim();draw()});
+$('#q').addEventListener('keydown',e=>{if(e.key!=='Enter'||!Q)return;const ql=Q.toLowerCase().replace(/^#/,'');const n=D.nodes.find(n=>n.id===ql||n.title.toLowerCase().includes(ql));if(n)focus(n.id)});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='Escape'){if($('#modal').classList.contains('open'))return closeM();SELN=null;draw();renderSide()}if(e.key==='f')fit()});
+const msg=(t,err)=>{const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'')};
+const openM=()=>{$('#modal').classList.add('open');msg('');$('#mclose').focus()},closeM=()=>$('#modal').classList.remove('open');
+$('#openData').onclick=openM;$('#mclose').onclick=closeM;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('on',p.dataset.pane===b.dataset.tab));msg('')});
+const tryLoad=(txt)=>{try{const j=JSON.parse(txt);if(!Array.isArray(j.issues||j.nodes))throw new Error('issues 配列がありません');load(j);closeM()}catch(e){msg('読み込めませんでした：'+e.message,true)}};
+$('#loadJson').onclick=()=>tryLoad($('#ta').value);
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(tryLoad)};
+$('#loadSample').onclick=()=>{load(SAMPLE);closeM()};
+$('#copyJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(RAW,null,2));msg('コピーしました')}catch{$('#ta').value=JSON.stringify(RAW,null,2);msg('コピーできなかったので、上の欄に書き出しました')}};
+try{$('#repo').value=localStorage.getItem('st-repo')||''}catch{}
+$('#fetchGh').onclick=async()=>{const repo=$('#repo').value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,'');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return msg('owner/repo の形で入力してください',true);try{localStorage.setItem('st-repo',repo)}catch{}
+  const b=$('#fetchGh');b.disabled=true;try{const j=await fetchRepo(repo,$('#tok').value.trim(),$('#lab').value.trim(),t=>msg(t));load(j);closeM()}
+  catch(e){msg(e instanceof TypeError?'取得できませんでした。このページから外部への通信が許可されていない可能性があります。スクリプトで作ったJSONを読み込んでください。':e.message,true)}finally{b.disabled=false}};
+new ResizeObserver(()=>{if(LAY&&!SELN)fit()}).observe(board);
+fetch('tree.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(!Array.isArray(j.issues))throw 0;load(j)}).catch(()=>{if(!D)load(SAMPLE)});
+load(SAMPLE);
+}
+</script>
+</body>
+</html>
